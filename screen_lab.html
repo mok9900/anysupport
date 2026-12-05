@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen Lab</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui,sans-serif;background:#f1f3f5;color:#17212b;margin:0}main{max-width:960px;margin:36px auto;padding:0 20px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #cbd5df;padding-bottom:20px}h1{font-size:24px;margin:0}h2{font-size:17px}p{line-height:1.6;color:#475569}small{color:#526479}section{background:white;padding:20px;border:1px solid #d5dce3;border-radius:10px;margin:16px 0}label{display:block;margin-bottom:6px;font-weight:600}input,button{font:inherit;padding:11px 14px;border:1px solid #c5cfd9;border-radius:6px}input{width:100%;margin-bottom:12px}button{background:#234b78;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button.stop{background:#9e3232}button.secondary{color:#234b78;background:white}#sessionCode{font-size:32px;font-weight:700;letter-spacing:5px;font-variant-numeric:tabular-nums}video{width:100%;background:#101820;min-height:160px;border-radius:6px}.row{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:650px){.grid{grid-template-columns:1fr}}#status{font-weight:600;white-space:pre-wrap}
+</style>
+</head>
+<body><main><header><h1>Screen Lab</h1><small>독립 로컬 테스트 · 보기 전용</small></header>
+<p>본인 소유 기기에서만 사용하세요. 기존 애니서포트 앱과 호환되지 않습니다. 공유 화면은 브라우저에서 직접 선택하며, 키보드·마우스 원격 입력은 제공하지 않습니다.</p>
+<section><label for="token">실험용 서버 접근 키</label><input id="token" type="password" autocomplete="off" placeholder="SCREEN_LAB_TOKEN"><div id="status" role="status" aria-live="polite">연결 대기</div></section>
+<div class="grid"><section><h2>상담원</h2><p>일회용 연결번호를 발급한 뒤 고객에게 전달합니다.</p><button id="create">연결번호 발급</button><div id="sessionCode" aria-live="polite">------</div></section>
+<section><h2>고객</h2><label for="code">6자리 연결번호</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"><div class="row"><button id="join">연결 요청</button><button id="share" disabled>화면 공유 승인</button></div><p>연결 요청만으로는 화면이 공유되지 않습니다.</p></section></div>
+<section><h2>화면 공유</h2><video id="video" autoplay playsinline muted></video><p id="notice">화면 전송 전 브라우저의 공유 대상 선택 창이 나타납니다.</p><button class="stop" id="stop" disabled>즉시 공유 종료</button></section>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+let session=null,role=null,pc=null,stream=null,pollTimer=null,processing=false,generation=0,secret="";
+const status=t=>$("status").textContent=t;
+function controls(){const busy=!!session;$("create").disabled=busy;$("join").disabled=busy;$("share").disabled=role!=="customer"||!!stream||processing;$("stop").disabled=!busy;$("token").disabled=busy;}
+async function api(path,payload,token=secret){
+ const response=await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(7000)});
+ const data=await response.json();if(!response.ok)throw Error(data.error||"요청 실패");return data;
+}
+function credentials(extra={}){if(!session)throw Error("세션 없음");return {code:session.code,key:session.key,...extra};}
+function setupPeer(){const peer=new RTCPeerConnection({iceServers:[]});
+ peer.ontrack=e=>{if(pc===peer){$("video").srcObject=e.streams[0];status("화면 공유 연결됨");}};
+ peer.onconnectionstatechange=()=>{if(pc===peer){if(peer.connectionState==="connected")status("화면 공유 연결됨");if(["failed","closed"].includes(peer.connectionState))stop("연결 종료");}};
+ pc=peer;return peer;
+}
+async function gather(peer){
+ if(peer.iceGatheringState==="complete")return;
+ await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{peer.removeEventListener("icegatheringstatechange",check);reject(Error("ICE 수집 시간 초과"));},8000);
+ function check(){if(peer.iceGatheringState==="complete"){clearTimeout(timeout);peer.removeEventListener("icegatheringstatechange",check);resolve();}}
+ peer.addEventListener("icegatheringstatechange",check);check();});
+}
+async function stop(message="세션 종료"){
+ const old=session,token=secret;generation++;session=null;role=null;secret="";processing=false;clearTimeout(pollTimer);
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}if(pc){const peer=pc;pc=null;peer.close();}$("video").srcObject=null;$("sessionCode").textContent="------";controls();status(message);
+ if(old){try{await api("stop",{code:old.code,key:old.key},token);}catch{}}
+}
+async function poll(g){
+ if(!session||g!==generation)return;
+ try{
+ const data=await api("poll",credentials());if(g!==generation)return;
+ if(data.expires_in<=0){await stop("세션 만료");return;}
+ if(role==="operator"&&!pc&&data.signal){const peer=setupPeer();await peer.setRemoteDescription(data.signal);await peer.setLocalDescription(await peer.createAnswer());await gather(peer);if(g!==generation)return;await api("signal",credentials({signal:peer.localDescription.toJSON()}));}
+ if(role==="operator"&&!pc)status(data.joined?"고객의 화면 공유 승인 대기":"고객 연결 대기");
+ if(role==="customer"&&pc&&data.signal&&!pc.remoteDescription){await pc.setRemoteDescription(data.signal);}
+ }catch(e){if(g===generation)await stop("세션 종료: "+e.message);return;}
+ if(g===generation&&session)pollTimer=setTimeout(()=>poll(g),900);
+}
+async function start(mode){
+ if(session||processing)return;
+ processing=true;$("create").disabled=true;$("join").disabled=true;secret=$("token").value.trim();
+ try{if(secret.length<32)throw Error("서버 접근 키를 입력하세요.");
+ const code=$("code").value.trim();if(mode==="customer"&&!/^\d{6}$/.test(code))throw Error("6자리 번호를 입력하세요.");
+ session=await api(mode==="operator"?"create":"join",mode==="operator"?{}:{code});
+ role=mode;processing=false;if(role==="operator")$("sessionCode").textContent=session.code;status(role==="operator"?"고객 연결 대기":"연결됨. 화면 공유를 직접 승인하세요.");controls();poll(++generation);
+ }catch(e){processing=false;secret="";controls();status(e.message);}
+}
+$("create").onclick=()=>start("operator");$("join").onclick=()=>start("customer");
+$("share").onclick=async()=>{
+ if(!session||role!=="customer"||stream||processing)return;
+ const g=generation;processing=true;controls();
+ try{if(!navigator.mediaDevices?.getDisplayMedia)throw Error("이 브라우저는 화면 공유를 지원하지 않습니다.");
+ const selected=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+ if(g!==generation){selected.getTracks().forEach(t=>t.stop());return;}
+ stream=selected;stream.getVideoTracks()[0].onended=()=>stop("고객이 화면 공유를 종료했습니다.");
+ $("video").srcObject=stream;const peer=setupPeer();stream.getTracks().forEach(t=>peer.addTrack(t,stream));await peer.setLocalDescription(await peer.createOffer());await gather(peer);if(g!==generation)return;await api("signal",credentials({signal:peer.localDescription.toJSON()}));status("상담원 연결 대기");
+ }catch(e){if(g===generation){if(stream||pc)await stop("화면 공유 실패: "+e.message);else status("화면 공유 승인되지 않음: "+e.message);}}
+ finally{if(g===generation){processing=false;controls();}}
+};
+$("stop").onclick=()=>stop();window.addEventListener("pagehide",()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(pc)pc.close();});controls();
+</script></body></html>
