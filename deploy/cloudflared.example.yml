@@ -1,0 +1,13 @@
+# Template only. Requires a dedicated named tunnel and an Access allow policy.
+# Fill placeholders using the user's own Cloudflare account. Never commit credentials.
+tunnel: REPLACE_WITH_DEDICATED_TUNNEL_UUID
+credentials-file: /etc/cloudflared/consent-lab-credentials.json
+ingress:
+  - hostname: support-test.example.com
+    service: https://127.0.0.1:8443
+    originRequest:
+      originServerName: localhost
+      caPool: /etc/consent-lab/localhost.pem
+      httpHostHeader: support-test.example.com
+      # noTLSVerify must remain false (default).
+  - service: http_status:404

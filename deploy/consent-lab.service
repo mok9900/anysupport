@@ -1,0 +1,26 @@
+[Unit]
+Description=Independent consent support lab
+After=network.target
+
+[Service]
+Type=simple
+User=consentlab
+Group=consentlab
+WorkingDirectory=/opt/consent-lab
+EnvironmentFile=/etc/consent-lab/lab.env
+ExecStart=/usr/bin/node /opt/consent-lab/src/server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

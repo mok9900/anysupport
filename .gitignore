@@ -1,0 +1,11 @@
+node_modules/
+.env
+.certs/
+.local/
+test-results/
+playwright-report/
+*.log
+*.key
+*.pem
+*.pfx
+__pycache__/

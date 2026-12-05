@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동의 기반 원격지원 실험실</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body>
+<main>
+  <header><span class="eyebrow">CONSENT SUPPORT LAB · 독립 테스트</span><h1>확인하고, 동의하고, 연결하세요.</h1><p>본인 소유의 테스트 기기에서만 사용하세요. 이 앱은 공식 AnySupport와 호환되지 않습니다.</p></header>
+  <div class="statusbar"><strong id="status" role="status" aria-live="polite">연결 전</strong><span id="health">서버 확인 중</span><span id="timer"></span></div>
+  <p id="error" role="alert"></p>
+  <section id="entry" class="columns">
+    <article><span class="step">01 · 지원하는 사람</span><h2>상담원 연결</h2><p>서버 관리자가 발급한 접속 키를 사용하세요. 접속 키는 상대방에게 전달하지 마세요.</p>
+      <form id="operatorForm"><label for="secret">상담원 접속 키</label><input id="secret" type="password" autocomplete="off" maxlength="256" required>
+      <label class="check"><input id="operatorOwned" type="checkbox" required>본인 소유의 테스트 기기이며, 상대방의 동의를 받겠습니다.</label><button type="submit">인증 코드 만들기</button></form></article>
+    <article><span class="step">02 · 지원받는 사람</span><h2>코드로 연결 요청</h2><p>신뢰하는 상담원에게 받은 코드를 입력하세요. 아직 화면은 공유되지 않습니다.</p>
+      <form id="joinForm"><label for="code">6자리 인증 코드</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+      <label class="check"><input id="customerOwned" type="checkbox" required>본인 소유의 테스트 기기이며, 연결을 요청하는 데 동의합니다.</label><button type="submit">연결 요청</button></form></article>
+  </section>
+  <section id="session" hidden>
+    <div class="sessionhead"><div><h2 id="roleTitle">테스트 세션</h2><p id="instructions">상대방을 기다립니다.</p></div><button id="end" class="danger">즉시 종료 · 동의 철회</button></div>
+    <div id="issued" hidden><p>신뢰하는 상대방에게만 전달하세요. 2분 · 1회용</p><output id="issuedCode" class="bigcode"></output></div>
+    <div id="pairingPanel" hidden><p>기존 전화나 채팅에서 아래 확인 문구가 같은지 비교하세요.</p><strong id="pairing" class="phrase"></strong>
+      <div id="pairButtons" hidden><button id="acceptPair">상대방 확인 · 연결 허용</button><button id="denyPair" class="secondary">거절</button></div></div>
+    <article id="consentPanel" hidden><h3>공유 범위를 직접 선택하세요</h3><p>화면과 채팅은 상담원에게 전달되고, 테스트 서버를 거칩니다. 녹화·저장은 하지 않습니다. 언제든 즉시 종료할 수 있습니다.</p>
+      <label class="check"><input id="shareConsent" type="checkbox">공유 범위와 상대방을 확인했고, 아래 선택한 공유에 동의합니다.</label>
+      <div class="actions"><button id="shareDemo" disabled>테스트 보드 공유</button><button id="shareScreen" disabled>화면 선택 후 공유</button></div>
+      <p class="small">화면 공유는 브라우저에서 다시 창/탭/화면을 선택합니다. 운영체제 마우스·키보드 제어는 제공하지 않습니다.</p></article>
+    <section id="activePanel" hidden>
+      <div class="viewer"><div class="viewerhead"><strong id="scopeLabel"></strong><span id="frameStatus">첫 화면 대기</span></div><img id="remoteImage" alt="상대방이 동의하여 공유한 화면" hidden><canvas id="demoCanvas" width="960" height="540" hidden></canvas><video id="preview" autoplay muted playsinline hidden></video></div>
+      <div id="operatorControls" hidden><button id="requestControl">테스트 보드 제어 요청</button><div id="controlButtons" hidden><button data-action="increment">카운터 +1</button><button data-action="blue">파란색</button><button data-action="green">초록색</button><button data-action="reset">보드 초기화</button></div></div>
+      <article id="controlConsent" hidden><h3>상담원이 테스트 보드 제어를 요청했습니다</h3><p>허용 범위: 이 페이지의 카운터와 색상만 변경. PC의 다른 앱이나 파일에는 접근하지 않습니다.</p><button id="allowControl">테스트 보드 제어에 동의</button><button id="denyControl" class="secondary">거절</button></article>
+      <button id="revokeControl" class="danger" hidden>보드 제어 동의 철회</button>
+      <p id="controlStatus"></p><output id="counter" hidden>0</output>
+      <section class="chat"><h3>세션 채팅</h3><ul id="messages" aria-live="polite"></ul><form id="chatForm"><label class="sr" for="chatInput">채팅 메시지</label><input id="chatInput" maxlength="1000" placeholder="개인정보 없이 테스트 메시지를 입력하세요" required><button>보내기</button></form></section>
+    </section>
+  </section>
+  <button id="restart" hidden>새 세션 시작</button>
+  <footer>HTTPS · 매 세션 새 동의 · 화면 최대 5 fps · 최대 30분 · 종료 시 메모리에서 삭제<br>화면 보기와 테스트 보드 전용입니다. 파일 전송·무인 접속·OS 제어는 지원하지 않습니다.</footer>
+</main>
+</body></html>
