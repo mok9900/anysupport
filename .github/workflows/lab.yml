@@ -48,3 +48,5 @@ jobs:
           assert call("/lab/verify", {"test_code":code})["valid"] is False
           print("PASS: health, authorization, issuance, verification, replay rejection")
           PY
+      - name: Run regression tests
+        run: python3 -m unittest discover -s tests -v
